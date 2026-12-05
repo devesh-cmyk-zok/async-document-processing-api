@@ -6,7 +6,7 @@ from app.database.base import Base
 from app.database.session import engine
 from app.models.document import Document
 
-from app.routers import health
+from app.routers import health, documents
 
 
 Base.metadata.create_all(bind=engine)
@@ -29,5 +29,10 @@ def root():
 
 app.include_router(
     health.router,
+    prefix="/api/v1"
+)
+
+app.include_router(
+    documents.router,
     prefix="/api/v1"
 )
