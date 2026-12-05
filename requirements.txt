@@ -1,0 +1,9 @@
+
+fastapi
+uvicorn[standard]
+celery[redis]
+redis
+httpx
+python-dotenv
+pydantic
+psycopg2-binary

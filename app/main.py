@@ -1,8 +1,19 @@
+
 from fastapi import FastAPI
+
+from app.core.config import settings
+from app.database.base import Base
+from app.database.session import engine
+from app.models.document import Document
+
 from app.routers import health
 
+
+Base.metadata.create_all(bind=engine)
+
+
 app = FastAPI(
-    title="Async Document Processing API",
+    title=settings.APP_NAME,
     description="An API for uploading and processing documents asynchronously.",
     version="1.0.0"
 )
