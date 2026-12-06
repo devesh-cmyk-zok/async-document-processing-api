@@ -7,3 +7,5 @@ httpx
 python-dotenv
 pydantic
 psycopg2-binary
+pytest
+httpx

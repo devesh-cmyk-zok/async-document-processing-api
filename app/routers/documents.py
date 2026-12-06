@@ -10,7 +10,7 @@ from app.services.document_service import create_document
 from app.tasks.document_processing_tasks import process_document_task
 from app.models.document import Document
 
-
+from uuid import uuid4
 
 router = APIRouter(prefix="/documents", tags=["Documents"])
 
@@ -22,6 +22,8 @@ MAX_FILE_SIZE = 10 * 1024 * 1024
     response_model=DocumentResponse,
     status_code=201
 )
+
+
 def upload_document(
     file: UploadFile = File(...),
     db: Session = Depends(get_db)
@@ -66,23 +68,32 @@ def upload_document(
         file_content=file_content
     )
 
-    
+    document_id = document.id
+
+    # Generate the task ID before submitting the task
+    task_id = str(uuid4())
+
+    # Save status and task ID first
     document.status = "queued"
+    document.task_id = task_id
+
     db.commit()
+    db.refresh(document)
 
     try:
-        task = process_document_task.delay(document.id)
-
-        document.task_id = task.id
-        db.commit()
-        db.refresh(document)
+        process_document_task.apply_async(
+            args=[document_id],
+            task_id=task_id
+        )
 
     except Exception:
         db.rollback()
 
-        document = db.query(Document).filter(
-            Document.id == document.id
-        ).first()
+        document = (
+            db.query(Document)
+            .filter(Document.id == document_id)
+            .first()
+        )
 
         if document:
             document.status = "failed"

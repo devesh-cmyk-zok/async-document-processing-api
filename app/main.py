@@ -10,6 +10,9 @@ from app.database.session import engine
 from app.models.document import Document
 from app.routers import health, documents, tasks
 
+from app.core.logging_config import setup_logging
+
+setup_logging()
 
 Base.metadata.create_all(bind=engine)
 
