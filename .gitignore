@@ -1,32 +1,23 @@
-# Environment
 .env
 .env.*
 !.env.example
 
-# Virtual environments
 venv/
 .venv/
 
-# Python
 __pycache__/
 *.py[cod]
 
-# Uploaded files
 uploads/*
 !uploads/.gitkeep
 
-# Testing
 .pytest_cache/
 .coverage
 htmlcov/
 
-# IDE
 .vscode/
 .idea/
 
-# OS
 .DS_Store
 Thumbs.db
-
-# Logs
 *.log

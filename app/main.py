@@ -7,7 +7,6 @@ from app.core.config import settings
 from app.core.redis import create_redis_client
 from app.database.base import Base
 from app.database.session import engine
-from app.models.document import Document
 from app.routers import health, documents, tasks
 
 from app.core.logging_config import setup_logging
@@ -26,9 +25,14 @@ async def lifespan(app: FastAPI):
     app.state.redis.close()
 
 
-app = FastAPI(
-    title=settings.APP_NAME,
-    description="An API for uploading and processing documents asynchronously.",
+app =  FastAPI(
+    title="Async Document Processing API",
+    description=(
+        "An asynchronous PDF document processing system "
+        "built using FastAPI, Celery, Redis and PostgreSQL. "
+        "Upload PDF documents, process them in the background, "
+        "and retrieve extracted text through REST API endpoints."
+    ),
     version="1.0.0",
     lifespan=lifespan
 )
