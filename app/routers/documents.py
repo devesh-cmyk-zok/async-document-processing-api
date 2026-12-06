@@ -5,16 +5,16 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
-from app.schemas.document import DocumentResponse
+from app.schemas.document import DocumentResponse, DocumentTextResponse
 from app.services.document_service import create_document
+from app.tasks.document_processing_tasks import process_document_task
+from app.models.document import Document
 
 
-router = APIRouter(
-    prefix="/documents",
-    tags=["Documents"]
-)
 
-MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+router = APIRouter(prefix="/documents", tags=["Documents"])
+
+MAX_FILE_SIZE = 10 * 1024 * 1024
 
 
 @router.post(
@@ -26,54 +26,119 @@ def upload_document(
     file: UploadFile = File(...),
     db: Session = Depends(get_db)
 ):
-    # Check filename
     if not file.filename:
         raise HTTPException(
             status_code=400,
             detail="Filename is required"
         )
 
-    # Sanitize the original filename
-    filename = Path(
-        file.filename.replace("\\", "/")
-    ).name
+    filename = Path(file.filename.replace("\\", "/")).name
 
-    # Check file extension
     if not filename.lower().endswith(".pdf"):
         raise HTTPException(
             status_code=400,
             detail="Only PDF files are allowed"
         )
 
-    # Read at most 10 MB + 1 byte
     file_content = file.file.read(MAX_FILE_SIZE + 1)
 
-    # Check file size
     if len(file_content) > MAX_FILE_SIZE:
         raise HTTPException(
             status_code=413,
             detail="File size exceeds 10 MB limit"
         )
 
-    # Check empty file
     if not file_content:
         raise HTTPException(
             status_code=400,
             detail="Uploaded file is empty"
         )
 
-    # Check actual PDF signature
     if not file_content.startswith(b"%PDF-"):
         raise HTTPException(
             status_code=400,
             detail="Invalid PDF file"
         )
 
-    # Save file and database record
     document = create_document(
         db=db,
         filename=filename,
         file_content=file_content
     )
+
+    
+    document.status = "queued"
+    db.commit()
+
+    try:
+        task = process_document_task.delay(document.id)
+
+        document.task_id = task.id
+        db.commit()
+        db.refresh(document)
+
+    except Exception:
+        db.rollback()
+
+        document = db.query(Document).filter(
+            Document.id == document.id
+        ).first()
+
+        if document:
+            document.status = "failed"
+            db.commit()
+
+        raise HTTPException(
+            status_code=503,
+            detail="Document uploaded but background task could not be queued"
+        )
+
+    return document
+
+
+@router.get(
+    "/{document_id}",
+    response_model=DocumentResponse
+)
+def get_document(
+    document_id: int,
+    db: Session = Depends(get_db)
+):
+    document = db.query(Document).filter(
+        Document.id == document_id
+    ).first()
+
+    if not document:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found"
+        )
+
+    return document
+
+
+@router.get(
+    "/{document_id}/text",
+    response_model=DocumentTextResponse
+)
+def get_document_text(
+    document_id: int,
+    db: Session = Depends(get_db)
+):
+    document = db.query(Document).filter(
+        Document.id == document_id
+    ).first()
+
+    if not document:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found"
+        )
+
+    if document.status != "completed":
+        raise HTTPException(
+            status_code=409,
+            detail="Document processing is not completed"
+        )
 
     return document

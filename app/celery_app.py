@@ -6,7 +6,10 @@ celery_app = Celery(
     "document_processor",
     broker=settings.CELERY_BROKER_URL,
     backend=settings.CELERY_RESULT_BACKEND,
-    include=["app.tasks.document_tasks"]
+    include=[
+    "app.tasks.document_tasks",
+    "app.tasks.document_processing_tasks"
+]
 )
 
 celery_app.conf.update(
